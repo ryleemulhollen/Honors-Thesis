@@ -1,0 +1,438 @@
+/***************************************************************
+1. Importing Southern and Great Plains CMS County-Level Data Geographic Variation
+***************************************************************/
+
+clear all
+set more off
+global path"/Users/ryleemulhollen/Desktop/HONORS Thesis/Phase 2"
+import delimited "${path}/csv/Medicare_GV_by_National_State_County_2024 3.csv", clear
+/* substr = pulls text out of a string */
+
+gen state = substr(bene_geo_desc,1,2)
+
+keep if inlist(state, "AL", "AR", "DE", "FL", "GA","KY","LA","MD","MS")| ///
+inlist(state,"NC","OK","SC","TN","TX","VA","WV")| ///
+inlist(state, "NM", "OK", "KS", "CO", "NE", "WY", "SD", "ND", "MT")
+**expanding to add Great Plains States**
+drop if strpos(bene_geo_desc, "-UNKNOWN") > 0
+drop bene_geo_lvl
+drop bene_age_lvl
+ren bene_geo_cd fips
+label variable fips "County Level FIPS"
+ren bene_geo_desc countystate
+label variable countystate "County and State"
+label variable year "Year"
+drop benes_total_cnt
+drop benes_wth_ptaptb_cnt
+drop benes_ma_cnt
+drop ma_prtcptn_rate
+
+*drop unnecessary variables*
+drop fqhc_rhc_mdcr_pymt_amt
+drop fqhc_rhc_mdcr_pymt_pct
+drop fqhc_rhc_mdcr_pymt_pc
+drop fqhc_rhc_mdcr_pymt_per_user
+drop fqhc_rhc_mdcr_stdzd_pymt_amt
+drop benes_fqhc_rhc_cnt
+drop benes_fqhc_rhc_pct
+drop fqhc_rhc_visits_per_1000_benes
+drop fqhc_rhc_mdcr_stdzd_pymt_pct
+drop fqhc_rhc_mdcr_stdzd_pymt_pc
+drop fqhc_rhc_mdcr_stdzd_pymt_pu
+drop if year == 2020
+drop if year == 2021
+
+ren benes_om_cnt number_og_med_ben
+label variable number_og_med_ben "Number of Orignal Medicare Beneficiaries"
+ren bene_avg_age og_ben_avg_age
+
+*destring all variables 
+destring number_og_med_ben, replace ignore ("*")
+destring og_ben_avg_age, replace ignore ("*")
+destring bene_feml_pct, replace ignore ("*")
+destring bene_male_pct, replace ignore ("*")
+destring bene_race_wht_pct, replace ignore ("*")
+destring bene_race_black_pct, replace ignore ("*")
+destring bene_race_hspnc_pct, replace ignore ("*")
+destring bene_race_othr_pct, replace ignore ("*")
+destring bene_dual_pct, replace ignore ("*")
+destring benes_er_visits_cnt, replace ignore ("*")
+destring er_visits_per_1000_benes, replace ignore ("*")
+ren er_visits_per_1000_benes er_visits_per_1000
+destring benes_er_visits_pct, replace ignore ("*")
+destring amblnc_evnts_per_1000_benes, replace ignore ("*")
+destring amblnc_mdcr_pymt_amt, replace ignore ("*")
+destring amblnc_mdcr_pymt_pct, replace ignore ("*")
+destring amblnc_mdcr_stdzd_pymt_per_user, replace ignore ("*")
+destring benes_amblnc_cnt, replace ignore ("*")
+destring benes_amblnc_pct, replace ignore ("*")
+
+*Rename and Label
+
+label variable bene_feml_pct "% OG Beneficiaries Female"
+label variable bene_male_pct "% OG Beneficiaries Male"
+label variable bene_race_wht_pct "% OG Beneficiaries White"
+label variable bene_race_black_pct "% OG Beneficiaries Black"
+label variable bene_race_hspnc_pct "% OG Beneficiaries Hispanic"
+label variable bene_race_othr_pct "% OG Beneficiaries Other"
+label variable bene_dual_pct "% Dual Beneficiaries"
+label variable benes_er_visits_cnt "Number of ER Visits"
+label variable er_visits_per_1000 "Number of ER Visits per 1,000"
+label variable benes_er_visits_pct "% OG Bens with 1+ ER Visit in Year"
+label variable og_ben_avg_age "Average Age OG Beneficiary"
+label variable amblnc_mdcr_pymt_amt "Amb Medicare Payment Total"
+label variable amblnc_mdcr_pymt_pct "Amb Payments as % of Total Medcr Spending"
+label variable amblnc_mdcr_stdzd_pymt_per_user "Per User Amblnc Payment"
+label variable benes_amblnc_cnt "Total Med Bens Using Ambulance"
+label variable benes_amblnc_pct "% Med Bens Using Amblnc"
+label variable amblnc_evnts_per_1000_benes "Ambulance Events/1000 Beneficiaries"
+
+*Tabulate missing values: tab bene_race_wht_pct if missing(bene_race_wht_pct), missing; tab state bene_race_wht_pct if missing(bene_race_wht_pct), missing
+
+
+save "${path}/dta/MedicareGVSouth.dta", replace
+
+
+/***************************************************************
+2. Importing Southern State CMS County-Level Data Telemedicine
+***************************************************************/
+
+import delimited "${path}/csv/Market_Saturation_Utilization_State_County.csv", clear
+**expanding to add Great Plains States**
+keep if inlist(state,"AL", "AR", "DE", "FL", "GA","KY","LA","MD","MS")| ///
+inlist(state,"NC","OK","SC","TN","TX","VA","WV")| ///
+inlist(state, "NM", "OK", "KS", "CO", "NE", "WY", "SD", "ND", "MT")
+
+
+keep if inlist(reference_period,"2022-01-01 to 2022-12-31")| ///
+inlist(reference_period,"2023-01-01 to 2023-12-31","2024-01-01 to 2024-12-31")
+
+replace reference_period = "2022" if reference_period == "2022-01-01 to 2022-12-31"
+replace reference_period = "2023" if reference_period == "2023-01-01 to 2023-12-31"
+replace reference_period = "2024" if reference_period == "2024-01-01 to 2024-12-31"
+
+ren reference_period year
+
+drop v19 v20 number_of_providers_dual_color number_of_providers_description v29 v30
+drop v23 v24 v25 v26 number_of_users_dual_color number_of_users_description
+drop number_of_dual_eligible_users_de v33 v34 v35 v36 total_payment_dual_color
+drop number_of_dual_eligible_users_du total_payment_description v39
+drop number_of_providers_change v41 v42 number_of_users_change v46 v47 
+drop total_payment_change
+drop v44 number_of_dual_eligible_users_ch
+*Clean and destring TM variables
+
+drop type_of_service
+drop aggregation_level
+gen str5 fips = string(state_fips, "%02.0f") + string(county_fips, "%03.0f")
+
+drop state_fips
+drop county_fips
+destring year, replace
+destring fips, replace
+
+ren number_of_users number_of_th_users
+ren number_of_fee_for_service_benefi total_ffs_ben
+label variable total_ffs_ben "Total number of FFS beneficiaries"
+ren number_of_providers th_providers
+label variable th_providers "Number of telehealth providers"
+drop average_number_of_users_per_prov
+ren percentage_of_users_out_of_ffs_b percent_th_users
+label variable percent_th_users "Percentage of telehealth users out of FFS beneficiaries"
+label variable number_of_th_users "Number of telehealth users"
+ren average_number_of_providers_per_ avg_providers_per_county
+label variable avg_providers_per_county "Average Number of Providers per County"
+ren number_of_dual_eligible_users number_de_th_users
+label variable number_de_th_users "Number of Dual Eligible TH Users"
+ren v16 percent_de_users_of_de_ben
+label variable percent_de_users_of_de_ben "Percent of DE TH users out of total DE Beneficiaries"
+drop total_payment
+drop moratorium
+label variable percentage_of_dual_eligible_user "Percentage of TH Users who are Dual Eligible"
+
+*Destring
+destring total_ffs_ben, replace ignore (",")
+destring th_providers, replace
+destring percent_th_users, replace ignore ("%")
+destring number_of_th_users, replace ignore (",")
+destring avg_providers_per_county, replace
+destring number_de_th_users, replace ignore(",")
+destring percentage_of_dual_eligible_user,replace ignore ("%")
+destring percent_de_users_of_de_ben, replace ignore ("%")
+
+save "${path}/dta/TM_Use_2022-4Clean.dta", replace
+
+/*************************************************************************
+3. Importing and Cleaning 2023 Rural Urban Continuum Codes (RUCC)
+*************************************************************************/
+
+import delimited "${path}/csv/Ruralurbancontinuumcodes2023.csv", clear
+drop if attribute == "Population_2020"
+drop if attribute == "Description"
+keep if inlist(state,"AL", "AR", "DE", "FL", "GA","KY","LA","MD","MS")| ///
+inlist(state,"NC","OK","SC","TN","TX","VA","WV")| ///
+inlist(state, "NM", "OK", "KS", "CO", "NE", "WY", "SD", "ND", "MT")
+drop attribute
+
+save "${path}/dta/RUCC2023South.dta", replace
+
+/***************************************************************
+4. ACS Education Data
+***************************************************************/
+import delimited "${path}/csv/ACS5Y.csv", clear
+
+ren v1 label_grouping
+ren v2 pop_65_over
+ren v3 highschool_grad
+ren v4 bachelors_deg
+label variable pop_65_over "Population 65+"
+label variable highschool_grad "Graduated Highschool or Higher"
+label variable bachelors_deg "Bachelor's Degree or Higher"
+
+drop in 1
+keep if inlist(mod(_n, 13), 1, 3, 5)
+
+* list all value columns (everything except the label column)
+ds label_grouping, not
+local vals `r(varlist)'
+
+foreach v of local vals {
+    gen `v'_pct = `v'[_n+2] if mod(_n, 3) == 1   // 3rd row of block = percent
+    replace `v' = `v'[_n+1] if mod(_n, 3) == 1   // 2nd row of block = count
+}
+
+keep if mod(_n, 3) == 1
+rename label_grouping county_name
+drop pop_65_over_pct
+destring pop_65_over-bachelors_deg, replace ignore (",")
+destring highschool_grad_pct-bachelors_deg_pct, replace ignore ("%")
+
+* split "Autauga County, Alabama" at the comma
+gen county   = strtrim(substr(county_name, 1, strpos(county_name, ",") - 1))
+gen stname   = strtrim(substr(county_name, strpos(county_name, ",") + 1, .))
+
+* remove " County" / " Parish" from the end of the county name
+replace county = ustrregexra(county, " (County|Parish)$", "")
+
+* convert state names to 2-letter codes
+gen state = ""
+replace state = "AL" if stname == "Alabama"
+replace state = "AR" if stname == "Arkansas"
+replace state = "CO" if stname == "Colorado"
+replace state = "DE" if stname == "Delaware"
+replace state = "DC" if stname == "District of Columbia"
+replace state = "FL" if stname == "Florida"
+replace state = "GA" if stname == "Georgia"
+replace state = "KS" if stname == "Kansas"
+replace state = "KY" if stname == "Kentucky"
+replace state = "LA" if stname == "Louisiana"
+replace state = "MD" if stname == "Maryland"
+replace state = "MS" if stname == "Mississippi"
+replace state = "MT" if stname == "Montana"
+replace state = "NE" if stname == "Nebraska"
+replace state = "NM" if stname == "New Mexico"
+replace state = "NC" if stname == "North Carolina"
+replace state = "ND" if stname == "North Dakota"
+replace state = "OK" if stname == "Oklahoma"
+replace state = "SC" if stname == "South Carolina"
+replace state = "SD" if stname == "South Dakota"
+replace state = "TN" if stname == "Tennessee"
+replace state = "TX" if stname == "Texas"
+replace state = "VA" if stname == "Virginia"
+replace state = "WV" if stname == "West Virginia"
+replace state = "WY" if stname == "Wyoming"
+
+drop if stname == "United States"
+replace county = ustrregexra(county, " city$", " City")
+
+save "${path}/dta/ACS_educ.dta", replace
+
+/***************************************************************
+5. Import and create dta file for Preventable Hospitalizations
+***************************************************************/
+import delimited "${path}/csv/Preventable Hospitalizations 22-24.csv", clear
+ren prevhospitalizationrate prev_hosp_100000
+ren hospratedecimal prev_hosp_rate
+destring prev_hosp_100000, replace ignore (",")
+destring fips, replace ignore (",")
+drop if year == .
+save "${path}/dta/prevhosprate.dta", replace
+
+merge m:1 county state using "${path}/dta/ACS_educ.dta"
+ren _merge merge5
+save "${path}/dta/prev_rts_educ", replace
+
+/***************************************************************
+6. Import, Append, and create dta file for Race
+***************************************************************/
+
+* list of states
+local states `" "Alabama" "Arkansas" "Colorado" "Delaware" "Florida" "Georgia" "Kansas" "Kentucky" "Louisiana" "Maryland" "Mississippi" "Montana" "Nebraska" "NewMexico" "NorthCarolina" "NorthDakota" "Oklahoma" "SouthCarolina" "SouthDakota" "Tennessee" "Texas" "Virginia" "WestVirginia" "Wyoming" "'
+
+* step 1: convert each CSV to .dta
+foreach s of local states {
+    import delimited "${path}/csv/2020Race/`s'.csv", clear
+    gen state_name = "`s'"
+    save "${path}/dta/Race/`s'.dta", replace
+}
+
+* step 2: start with Alabama and append the rest
+use "${path}/dta/Race/Alabama.dta", clear
+foreach s of local states {
+    if "`s'" != "Alabama" {
+        append using "${path}/dta/Race/`s'.dta"
+    }
+}
+drop sumlev
+keep if inlist(year,4,5,6)
+replace year = 2022 if year == 4
+replace year = 2023 if year == 5
+replace year = 2024 if year == 6
+
+count
+
+tab year
+tab agegrp
+
+keep if inrange(agegrp, 14, 18)
+count
+
+replace agegrp = 65 if inrange(agegrp, 14, 18)
+collapse (sum) tot_pop-hnac_female, by(state county year agegrp)
+
+gen long White = wa_male + wa_female
+gen long Black = ba_male + ba_female
+gen long American_Indian = ia_male + ia_female
+gen long Asian = aa_male + aa_male
+gen long NHPI = na_male + na_female
+gen long two_or_more_races = tom_male + tom_female
+gen Hispanic = h_male + h_female
+
+drop tot_male-hnac_female
+drop agegrp
+gen long fips = state*1000 + county
+drop state 
+drop county
+
+save "${path}/dta/race2020_all.dta", replace
+
+/*************************************************************************
+8. Import FCC BDC Data
+*************************************************************************/
+*1. Create loop for importing, reshaping, and cleaning 2022-2025 years for FCC BDC data*
+
+foreach y in 2022 2023 2024 2025 {
+	import delimited "${path}/csv/bdc`y'.csv", clear
+    gen year = `y'
+	keep if geography_type == "County"
+	drop if biz_res == "B"
+	keep if technology == "All Wired and Licensed Fixed Wireless"
+	*drop speed_02_02 speed_1000_100 speed_10_1 speed_250_25
+	
+	*1. Split geography_desc_full into state and county
+	split geography_desc_full, parse(",") gen(part)
+	
+	*2. Remove any accidental whitespace and save it to a clean "state" variable
+	gen state = trim(part2)
+	gen county = trim(part1)
+	
+	*3. Clean up temporary variables
+	drop part1 part2
+	
+	*4. Keep only Southern and Great Plains States
+	keep if inlist(state, "AL", "AR", "DE", "FL", "GA", "KY", "LA", "MD")|inlist(state, "MS", "NC", "OK", "SC", "TN", "TX", "VA", "WV")|inlist(state, "NM", "OK", "KS", "CO", "NE", "WY", "SD", "ND", "MT")
+	*tab state
+	drop county
+	ren geography_desc county
+	ren geography_desc_full statecounty
+	
+	***-----Reshaping----***
+	
+	*1. Keep Total, Urban, Rural rows
+	keep if inlist(area_data_type, "Total", "Urban", "Rural")
+	
+	*2. Prefix: "total_", "urban_", "rural_"
+	gen area = lower(area_data_type) + "_"
+	drop area_data_type
+	
+	*3. Reshape: @ tells Stata to keep prefix at front
+	reshape wide @total_units @speed_02_02 @speed_10_1 @speed_25_3 ///
+    @speed_100_20 @speed_250_25 @speed_1000_100, i(geography_id) j(area) string
+	save "${path}/dta/Clean/bdc`y'_wide.dta", replace
+	display "Finished `y'"
+}
+
+*3. Check each loop file with manual 
+*foreach y in 2022 2023 2024 2025 {
+    *use "${path}/dta/Clean/bdc`y'_wide.dta", clear
+    *display "`y':"
+    *count
+    *isid geography_id
+*}
+
+*4. Append files into one master list
+use "${path}/dta/Clean/bdc2025_wide.dta", clear
+
+append using "${path}/dta/Clean/bdc2024_wide.dta" ///
+             "${path}/dta/Clean/bdc2023_wide.dta" ///
+             "${path}/dta/Clean/bdc2022_wide.dta"
+
+sort geography_id year
+drop if year == 2025
+save "${path}/dta/bdc_all_years.dta", replace
+
+
+/***************************************************************
+9. Merging Datasets
+***************************************************************/
+*currently, on my computer the Medicare GV dta file is open so that is my starting point. If you run this code through, FCC BDC data "bdc_all_years.dta" will be starting point so that is actually what I am going to start coding here!***
+
+*Merge BDC and RUCC data*
+destring geography_id, replace
+ren geography_id fips
+merge m:1 fips using "${path}/dta/RUCC2023South.dta"
+ren _merge merge1
+label variable merge1 "Merge1 RUCCC BDC"
+
+*Merge with TH Use*
+merge 1:1 year fips using "${path}/dta/TM_Use_2022-4Clean.dta"
+ren _merge merge2
+label variable merge2 "Merge2 - FCCBDC with TM_USE"
+
+*Merge with GVC File (OG Med Beneficiary File with ED Visits and other Demographics data)*
+merge 1:1 year fips using "${path}/dta/MedicareGVSouth.dta"
+ren _merge merge3
+label variable merge3 "Merge3 - Merge with GVC ED Data"
+ren value RUCC
+label variable RUCC "Rural Urban Continuum Codes 2023"
+
+*Merge with Preventable Hospital Rates and Education
+merge 1:1 year fips using "${path}/dta/prev_rts_educ"
+ren _merge merge4
+label variable merge4 "Merge4 - Merge Educ & Prev Hosps"
+
+*Merge with Race data, 65+
+merge 1:1 year fips using "${path}/dta/race2020_all.dta"
+ren _merge merge6
+label variable merge6 "Merge6- Merge Race"
+
+
+/***************************************************************
+10. Drop Unnecessary Variables
+***************************************************************/
+drop geography_type
+drop biz_res
+drop county_name
+drop technology
+drop countystate
+drop statecounty
+drop bene_race_wht_pct-bene_race_othr_pct
+replace county = strtrim(regexr(county, " County$", ""))
+order year state county fips RUCC
+destring RUCC, replace
+
+save "${path}/dta/MASTERFILE20261122.dta", replace
+
+
+
+
