@@ -1,0 +1,67 @@
+********1. SUMMARY STATS*************
+summ ${controls} percent_th_users rural_speed_25_3 urban_speed_25_3 total_speed_25_3 rural_speed_100_20 urban_speed_100_20 total_speed_100_20 prev_hosp_rate er_visits_per_1000 benes_er_visits_pct
+
+ * ",detail" = median
+
+*mkdir = "Make directory": this creates a new folder.
+*capture = Stata will continue to run the code even after this folder is already created.
+capture mkdir "${path}/tables"
+
+local outcomes prev_hosp_rate er_visits_per_1000 benes_er_visits_pct
+local ivs rural_speed_25_3 urban_speed_25_3 total_speed_25_3 rural_speed_100_20 urban_speed_100_20 total_speed_100_20
+local mt `" "Rural 25/3" "Urban 25/3" "Total 25/3" "Rural 100/20" "Urban 100/20" "Total 100/20" "'
+
+foreach y of local outcomes {
+    eststo clear
+    local k = 0
+
+    foreach z of local ivs {
+        local ++k
+        capture drop bb insample
+        gen bb = `z'
+        gen insample = !missing(`y', percent_th_users, bb)
+
+        * first stage
+        eststo fs`k': reg percent_th_users bb ${controls} if insample, vce(cluster fips)
+        test bb
+        estadd scalar fstat = r(F)
+
+        * reduced form
+        eststo rf`k': reg `y' bb ${controls} if insample, vce(cluster fips)
+
+        * 2SLS
+        eststo iv`k': ivregress 2sls `y' (percent_th_users = bb) ${controls} if insample, vce(cluster fips)
+    }
+
+    local lbl : variable label `y'
+    local f "${path}/tables/iv_compare_`y'.csv"
+
+    * Panel A: first stage
+    esttab fs1 fs2 fs3 fs4 fs5 fs6 using "`f'", replace csv parentheses nonumbers nogaps ///
+        keep(bb) coeflabels(bb "Broadband availability") ///
+        b(%9.3f) se(%9.3f) star(* 0.10 ** 0.05 *** 0.01) mtitles(`mt') ///
+        stats(N fstat, labels("Observations" "First-stage F") fmt(%9.0f %9.2f)) ///
+        title("Outcome: `lbl' - Panel A: First stage (dep. var. = % telehealth users)")
+
+    * Panel B: reduced form
+    esttab rf1 rf2 rf3 rf4 rf5 rf6 using "`f'", append csv parentheses nonumbers nogaps ///
+        keep(bb) coeflabels(bb "Broadband availability") ///
+        b(%9.3f) se(%9.3f) star(* 0.10 ** 0.05 *** 0.01) mtitles(`mt') ///
+        stats(N, labels("Observations") fmt(%9.0f)) ///
+        title("Panel B: Reduced form")
+
+    * Panel C: 2SLS
+    esttab iv1 iv2 iv3 iv4 iv5 iv6 using "`f'", append csv parentheses nonumbers nogaps ///
+        keep(percent_th_users) coeflabels(percent_th_users "% telehealth users") ///
+        b(%9.3f) se(%9.3f) star(* 0.10 ** 0.05 *** 0.01) mtitles(`mt') ///
+        stats(N, labels("Observations") fmt(%9.0f)) ///
+        title("Panel C: 2SLS") ///
+        note("Controls in all models. SEs clustered by county. * p<0.10, ** p<0.05, *** p<0.01")
+
+    * quick view in Results window
+    esttab fs1 fs2 fs3 fs4 fs5 fs6, keep(bb) b(%9.3f) se(%9.3f) star(* 0.10 ** 0.05 *** 0.01) ///
+        mtitles(`mt') stats(N fstat) title("`lbl' - First stage")
+    esttab rf1 rf2 rf3 rf4 rf5 rf6, keep(bb) b(%9.3f) se(%9.3f) star(* 0.10 ** 0.05 *** 0.01) ///
+        mtitles(`mt') stats(N) title("`lbl' - Reduced form")
+}
+drop bb insample
